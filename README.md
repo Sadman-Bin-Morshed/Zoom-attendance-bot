@@ -37,7 +37,7 @@ them resolve to a student ID, a section and a name:
 | `C-253033(3B)` | C253033 | 3B | from your class list |
 | `Ishraq_3D_C211064R` | C211064R | 3D | Ishraq |
 | `Jahid_253152_3D` | 253152 | 3D | Jahid |
-| `(3A - C253002) Sumaiya Momo` | C253002 | 3A | Sumaiya Momo |
+| `(3A - C253002) Demo Name` | C253002 | 3A | Demo Name |
 | `C253016 , 3B` | C253016 | 3B | from your class list |
 
 Take several snapshots during a class and the summary sheet shows how much of
