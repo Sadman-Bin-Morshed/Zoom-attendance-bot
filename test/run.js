@@ -258,6 +258,35 @@ async function run() {
     assert.strictEqual(rows.find(r => r.id === 'C253033').status, 'Present');
   });
 
+  await test('dropping a short snapshot restores the real presence figures', () => {
+    const session = new Session({ roster, botName: 'Class Attendance', threshold: 75 });
+    const everyone = [{ raw: 'C253033 Nusrat' }, { raw: 'C253016 Rafi' }];
+    session.addSnap({ entries: everyone });
+    session.addSnap({ entries: [{ raw: 'C253033 Nusrat' }] }); // short read
+    session.addSnap({ entries: everyone });
+    session.addSnap({ entries: everyone });
+
+    const before = session.summary().find(r => r.id === 'C253016');
+    assert.strictEqual(before.percent, 75);
+
+    const removed = session.dropSnap(2);
+    assert.strictEqual(removed.captured.length, 1);
+    assert.deepStrictEqual(session.snaps.map(s2 => s2.index), [1, 2, 3], 'snapshots not renumbered');
+
+    const after = session.summary().find(r => r.id === 'C253016');
+    assert.strictEqual(after.percent, 100);
+    assert.strictEqual(after.totalSnaps, 3);
+  });
+
+  await test('dropping out-of-range or from an empty run is refused', () => {
+    const empty = new Session({ roster, botName: 'Class Attendance' });
+    assert.strictEqual(empty.dropSnap(1), null);
+    empty.addSnap({ entries: [{ raw: 'C253033 Nusrat' }] });
+    assert.strictEqual(empty.dropSnap(0), null);
+    assert.strictEqual(empty.dropSnap(99), null);
+    assert.strictEqual(empty.snapCount, 1, 'a refused drop must not remove anything');
+  });
+
   process.stdout.write('\nworkbook\n');
 
   await test('writes a workbook that reads back with the right sheets and rows', async () => {

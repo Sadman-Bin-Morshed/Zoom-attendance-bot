@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-40%20passing-2EAD33">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-42%20passing-2EAD33">
   <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-3-blue">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-lightgrey">
   <img alt="Reproducible builds" src="https://img.shields.io/badge/install-npm%20ci%20pinned-764abc">
@@ -114,6 +114,7 @@ terminal, it asks for the link instead.
 | --- | --- |
 | `snap` | Take a snapshot and save the workbook |
 | `count` | Headcount only, nothing written to disk |
+| `drop [n]` | Discard snapshot `n`, or the last one, and rewrite the workbook |
 | `status` | Show the run so far |
 | `label <name>` | Change the class label |
 | `exit` | Leave the meeting and save |
@@ -255,16 +256,22 @@ src/
     clock.js             Local-time helpers
     logger.js            Timestamped console output
 test/
-  run.js                 40 assertions, no dev dependencies
+  run.js                 42 assertions, no dev dependencies
 ```
 
 ## Troubleshooting
 
 **A snapshot captured far fewer people than the last one.** The bot warns when
-this happens and the fix is to run `snap` again. The participant list is
-virtualised, so only rows in view exist in the page. Each snapshot now scrolls
-back to the top before reading; if a count still looks short, compare it with
-the `Zoom reports N` figure in the log.
+this happens. Run `snap` again, then `drop` the short one so it does not count
+towards anyone's presence percentage. The participant list is virtualised, so
+only rows in view exist in the page. Each snapshot now scrolls back to the top
+before reading; if a count still looks short, compare it with the
+`Zoom reports N` figure in the log.
+
+A short snapshot left in place is not harmless: with four snapshots, one bad
+read is enough to put a student who attended the whole class at 75 percent, and
+two bad reads put them at 50 and therefore `Partial`. `drop` renumbers the
+remaining snapshots and rewrites the workbook.
 
 **`No usable browser could be launched`.** Install Google Chrome, or run
 `npx playwright install chromium`.

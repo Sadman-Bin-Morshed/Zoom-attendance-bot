@@ -98,6 +98,26 @@ class Session {
   }
 
   /**
+   * Discards a snapshot and renumbers the rest, so the per-snapshot columns
+   * stay contiguous.
+   *
+   * A snapshot that read only part of the roster is bad data, and leaving it in
+   * drags everyone who was genuinely present down towards Partial. Removing it
+   * is better than averaging it in.
+   */
+  dropSnap(index = this.snapCount) {
+    if (this.snapCount === 0) return null;
+    const position = index - 1;
+    if (position < 0 || position >= this.snaps.length) return null;
+
+    const [removed] = this.snaps.splice(position, 1);
+    this.snaps.forEach((snap, i) => {
+      snap.index = i + 1;
+    });
+    return removed;
+  }
+
+  /**
    * One row per student: the roster if there is one, plus anyone captured who
    * is not on it. Includes a per-snapshot presence grid.
    */

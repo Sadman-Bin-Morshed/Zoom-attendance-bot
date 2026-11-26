@@ -46,6 +46,7 @@ Options
 Interactive commands once in the meeting
   snap      Take a snapshot and save the workbook
   count     Headcount only, nothing written to disk
+  drop [n]  Discard snapshot n, or the last one, and resave
   status    Show the run so far
   label <n> Change the class label
   exit      Leave the meeting and save
@@ -350,7 +351,7 @@ async function main() {
     rl = rl || createPrompt();
     log.plain('');
     log.plain(`  In the meeting as "${botName}" at ${localTimestamp()}`);
-    log.plain('  snap | count | status | label <name> | exit');
+    log.plain('  snap | count | drop [n] | status | label <name> | exit');
     log.plain('');
 
     while (!shuttingDown) {
@@ -376,11 +377,36 @@ async function main() {
           }
           break;
         }
+        case 'drop': {
+          if (session.snapCount === 0) {
+            log.warn('No snapshots to drop.');
+            break;
+          }
+          const which = argument ? Number(argument) : session.snapCount;
+          if (!Number.isInteger(which) || which < 1 || which > session.snapCount) {
+            log.warn(`Give a snapshot number between 1 and ${session.snapCount}.`);
+            break;
+          }
+          const removed = session.dropSnap(which);
+          if (!removed) {
+            log.warn('That snapshot could not be dropped.');
+            break;
+          }
+          log.ok(`Dropped snapshot ${which} (${removed.captured.length} captured).`);
+          if (session.snapCount > 0) {
+            const { filePath } = await saveWorkbook();
+            log.ok(`Workbook rewritten with ${session.snapCount} snapshot(s): ${filePath}`);
+          } else {
+            log.info('No snapshots left, so the workbook was not rewritten.');
+          }
+          break;
+        }
         case 'status':
           log.plain('');
           log.plain(`  Label          ${session.label}`);
           log.plain(`  Started        ${localTimestamp(session.startedAt)}`);
           log.plain(`  Snapshots      ${session.snapCount}`);
+          log.plain(`  Captured       ${session.snaps.map(each => each.captured.length).join(', ') || 'none'}`);
           log.plain(`  Roster         ${roster ? `${roster.students.length} students` : 'none'}`);
           log.plain(`  Workbook       ${outputPath}`);
           log.plain('');
@@ -402,7 +428,7 @@ async function main() {
           await shutdown('Leaving the meeting.', { finalSnap: false });
           break;
         default:
-          log.warn(`Unknown command "${command}". Try snap, count, status, label, exit.`);
+          log.warn(`Unknown command "${command}". Try snap, count, drop, status, label, exit.`);
           break;
       }
     }
