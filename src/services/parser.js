@@ -1,0 +1,107 @@
+'use strict';
+
+// Turns a free-form Zoom display name into { id, idKey, name, section }.
+//
+// Real display names seen in this project's own exports:
+//   "C-253033(3B)"                     -> C253033 / 3B
+//   "Ishraq_3D_C211064R"               -> C211064R / 3D / Ishraq
+//   "3D  C221151R"                     -> C221151R / 3D
+//   "Jahid_253152_3D"                  -> 253152 / 3D / Jahid
+//   "(3A - C253002) Sumaiya Momo"      -> C253002 / 3A / Sumaiya Momo
+//   "Tamim (C221015) -3D"              -> C221015 / 3D / Tamim
+//   "C253016 , 3B"                     -> C253016 / 3B / (name from roster)
+//
+// The old single regex /([A-Za-z]?\d{5,9})/ dropped the "C" from "C-253033"
+// and the trailing "R" from "C211064R", and left "3D" stuck inside the name.
+
+// Optional single letter prefix, optional - or _ separator, 5-9 digits,
+// optional single trailing letter. Surrounded by non-alphanumerics so it can
+// never start part-way through a word.
+const ID_PATTERN = /(?<![A-Za-z0-9])([A-Za-z])?[-_]?(\d{5,9})([A-Za-z])?(?![A-Za-z0-9])/;
+
+// A section is a standalone single digit followed by a single letter: 3B, 3-D.
+// Matched only after the student ID has been removed, so it cannot collide.
+const SECTION_PATTERN = /(?<![A-Za-z0-9])([1-9])-?([A-Za-z])(?![A-Za-z0-9])/;
+
+const ROLE_PATTERN =
+  /\(\s*(?:host|co-?host|me|guest|instructor|teacher)(?:\s*,\s*(?:host|co-?host|me|guest|instructor|teacher))*\s*\)/gi;
+
+const EMPTY_BRACKETS = /[([]\s*[-–—_,.:;\s]*[)\]]/g;
+
+function stripEdges(value) {
+  return String(value)
+    .replace(/^[\s\-–—_,:;()[\]]+/, '')
+    .replace(/[\s\-–—_,:;()[\]]+$/, '')
+    .trim();
+}
+
+function cleanName(value) {
+  return stripEdges(
+    String(value)
+      .replace(EMPTY_BRACKETS, ' ')
+      .replace(/_+/g, ' ')
+      .replace(/\s+/g, ' ')
+  );
+}
+
+function cutOut(value, match) {
+  return `${value.slice(0, match.index)} ${value.slice(match.index + match[0].length)}`;
+}
+
+// Comparison key. Digits only, so "253152" and "C253152" are the same student.
+function idKeyOf(id) {
+  const digits = String(id || '').replace(/\D/g, '');
+  return digits || '';
+}
+
+function nameKeyOf(name) {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function parseParticipant(rawName) {
+  const raw = typeof rawName === 'string' ? rawName : '';
+  if (!raw.trim()) {
+    return { id: '', idKey: '', name: '', section: '', raw };
+  }
+
+  let rest = raw.replace(ROLE_PATTERN, ' ');
+
+  let id = '';
+  const idMatch = rest.match(ID_PATTERN);
+  if (idMatch) {
+    const prefix = (idMatch[1] || '').toUpperCase();
+    const digits = idMatch[2];
+    const suffix = (idMatch[3] || '').toUpperCase();
+    id = `${prefix}${digits}${suffix}`;
+    rest = cutOut(rest, idMatch);
+  }
+
+  let section = '';
+  const sectionMatch = rest.match(SECTION_PATTERN);
+  if (sectionMatch) {
+    section = `${sectionMatch[1]}${sectionMatch[2].toUpperCase()}`;
+    rest = cutOut(rest, sectionMatch);
+  }
+
+  return {
+    id,
+    idKey: idKeyOf(id),
+    name: cleanName(rest),
+    section,
+    raw,
+  };
+}
+
+// The bot is a participant too. Zoom marks the signed-in account with "(Me)",
+// and the bot joins under BOT_NAME, so both are treated as self.
+function isSelf(raw, botName) {
+  const text = String(raw || '');
+  if (/\(\s*me\s*\)/i.test(text)) return true;
+  const a = nameKeyOf(text.replace(ROLE_PATTERN, ' '));
+  const b = nameKeyOf(botName);
+  return Boolean(a) && Boolean(b) && a === b;
+}
+
+module.exports = { parseParticipant, isSelf, idKeyOf, nameKeyOf };

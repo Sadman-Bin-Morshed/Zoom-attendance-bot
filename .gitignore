@@ -1,0 +1,24 @@
+# Signed-in Chrome profile. Holds a live Zoom session: never commit or share.
+auth/
+
+# Captured attendance contains classmates' names and student IDs.
+# exports/* rather than exports/, so .gitkeep can still be tracked and a
+# fresh clone has the directory.
+exports/*
+!exports/.gitkeep
+
+# Your own class list.
+data/students.csv
+
+# Local configuration.
+.env
+
+node_modules/
+npm-debug.log*
+*.log
+debug_*.png
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

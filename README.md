@@ -1,0 +1,291 @@
+<h1 align="center">zoom-attendance-bot</h1>
+
+<p align="center">
+  A headless command-line bot that joins a Zoom class, reads the participant
+  list, and writes attendance to Excel with absentees marked against your own
+  class list.
+</p>
+
+<p align="center">
+  <img alt="Node 18 or newer" src="https://img.shields.io/badge/node-18%2B-339933?logo=nodedotjs&logoColor=white">
+  <img alt="Built with Playwright" src="https://img.shields.io/badge/playwright-1.49-2EAD33?logo=playwright&logoColor=white">
+  <img alt="Exports xlsx" src="https://img.shields.io/badge/output-xlsx%20%7C%20csv-217346?logo=microsoftexcel&logoColor=white">
+  <img alt="Headless CLI" src="https://img.shields.io/badge/runtime-headless%20CLI-111111?logo=windowsterminal&logoColor=white">
+</p>
+
+<p align="center">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-40%20passing-2EAD33">
+  <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-3-blue">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-lightgrey">
+  <img alt="Reproducible builds" src="https://img.shields.io/badge/install-npm%20ci%20pinned-764abc">
+  <img alt="MIT licensed" src="https://img.shields.io/badge/license-MIT-blue">
+</p>
+
+---
+
+## What it does
+
+You give it a Zoom link. It joins as a named participant, opens the
+participants panel, reads every display name including the ones only rendered
+while you scroll, and turns them into a spreadsheet.
+
+Display names in a class are messy. These are all real examples, and all of
+them resolve to a student ID, a section and a name:
+
+| Zoom display name | ID | Section | Name |
+| --- | --- | --- | --- |
+| `C-253033(3B)` | C253033 | 3B | from your class list |
+| `Ishraq_3D_C211064R` | C211064R | 3D | Ishraq |
+| `Jahid_253152_3D` | 253152 | 3D | Jahid |
+| `(3A - C253002) Sumaiya Momo` | C253002 | 3A | Sumaiya Momo |
+| `C253016 , 3B` | C253016 | 3B | from your class list |
+
+Take several snapshots during a class and the summary sheet shows how much of
+the class each student was actually present for, not just whether their name
+appeared once.
+
+## Before you use it
+
+This tool joins a meeting on your account and records the names of everyone
+else in the room.
+
+- Run it only in meetings you are entitled to attend.
+- Tell the host it is running. It appears in the participant list under
+  whatever `BOT_NAME` you set, and it is meant to be visible, not hidden.
+- The output contains other students' names and ID numbers. `exports/` is
+  excluded from git for that reason. Treat the files as you would a paper
+  attendance sheet.
+- Automated clients may be against your Zoom plan's terms or your
+  institution's rules. That is on you to check.
+
+If you host the meeting yourself, check whether your Zoom plan includes the
+built-in participant report first. It records exact join and leave times from
+the server and is more reliable than reading names off a screen.
+
+## Requirements
+
+- Node.js 18 or newer
+- Google Chrome (recommended). Without it, Playwright's bundled Chromium is
+  used instead.
+
+## Setup
+
+```bash
+git clone <your-fork-url> zoom-attendance-bot
+cd zoom-attendance-bot
+npm ci
+cp .env.example .env
+```
+
+Then sign in to Zoom once. This is the only step that opens a window:
+
+```bash
+npm run auth
+```
+
+A real Chrome window opens on the Zoom web client. Sign in, wait for the
+dashboard, then close the window. The session is saved to
+`auth/chrome_profile/` and reused from then on, so every later run is headless.
+
+Signing in is optional if your classes let guests join, but hosts often
+require an authenticated account.
+
+## Usage
+
+```bash
+# Interactive: join, then type commands
+npm start -- --meeting "https://us05web.zoom.us/j/12345678901?pwd=abc"
+
+# Snapshot every 10 minutes for the whole class, unattended
+npm start -- --meeting 12345678901 --passcode 123456 --interval 10 --label CSE-3101
+
+# One snapshot and leave, for a scheduled task
+npm start -- --meeting 12345678901 --once --label CSE-3101
+```
+
+A meeting ID with spaces or dashes works too: `--meeting "123 4567 8901"`.
+
+No window appears at any point. If `--meeting` is left out and you are at a
+terminal, it asks for the link instead.
+
+### Commands while in the meeting
+
+| Command | Effect |
+| --- | --- |
+| `snap` | Take a snapshot and save the workbook |
+| `count` | Headcount only, nothing written to disk |
+| `status` | Show the run so far |
+| `label <name>` | Change the class label |
+| `exit` | Leave the meeting and save |
+
+`Ctrl+C` saves what was captured and closes Chrome rather than leaving it
+running.
+
+### Options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `--meeting <link\|id>` | asked for | Zoom link or 9 to 12 digit meeting ID |
+| `--passcode <code>` | from the link | Needed only if the link has no `pwd=` |
+| `--label <name>` | `Class` | Goes into the output filename |
+| `--roster <file.csv>` | `data/students.csv` | Class list to mark absentees against |
+| `--interval <minutes>` | off | Snapshot automatically every N minutes |
+| `--once` | off | One snapshot, then leave |
+| `--out <dir>` | `exports` | Output directory |
+| `--name <display name>` | `BOT_NAME` | Name shown in the meeting |
+| `--threshold <percent>` | `75` | Share of snapshots needed to count as present |
+| `--video-warmup <sec>` | `4` | Hold the camera on this long after joining |
+| `--no-video-warmup` | off | Never turn the camera on |
+| `--fake-video <file>` | none | `.y4m` or `.mjpeg` clip for the fake camera |
+| `--headful` | off | Show the window, for debugging |
+| `--csv` | off | Also write a flat CSV summary |
+| `--quiet` | off | Warnings and errors only |
+
+Anything set on the command line overrides `.env`.
+
+## Your class list
+
+Put your own class in `data/students.csv`. Copy
+`data/students.example.csv` to start. This is the one file each student needs
+to change to reuse the project:
+
+```csv
+id,name,section
+C231045,Sadman Rahman,3B
+C221015,Tamim Hossain,3D
+253152,Jahid Hasan,3D
+```
+
+- Column names are flexible: `id`, `student id`, `roll` and `registration` are
+  all recognised, as are `name` and `section`.
+- Matching is done on the digits of the ID, so `253152` on your list matches a
+  student who typed `C253152` in Zoom, and the other way round.
+- A student whose display name has no ID at all is matched on their exact name.
+- Bad rows (no ID, duplicate ID) are reported and skipped, not fatal.
+- Without a class list the bot still runs. It lists who was present and makes
+  no claim about who was absent.
+
+## Output
+
+One workbook per run, at
+`exports/Attendance_<label>_<date>_<time>.xlsx`, rewritten after every
+snapshot so an interrupted run still leaves a usable file.
+
+**Summary** has one row per student: ID, name, section, a `Y` column per
+snapshot, how many snapshots they appeared in, a presence percentage, and a
+status.
+
+| Status | Meaning |
+| --- | --- |
+| `Present` | Appeared in at least `--threshold` percent of snapshots |
+| `Partial` | Appeared in some, but under the threshold |
+| `Absent` | On your class list, never captured |
+| `Unlisted` | Captured, but not on your class list |
+
+**Snap 1, Snap 2, ...** are the individual snapshots, including anyone sitting
+in the waiting room, flagged as such so they are not counted as attending.
+
+**Run Info** records when the run started, which class list was used, and what
+each snapshot captured, so a sheet can be explained weeks later.
+
+## Camera behaviour
+
+Zoom's web client expects a camera. The bot is launched with Chrome's fake
+capture device, turns the camera on for a few seconds after joining, then
+turns it off, which is what a person joining a class usually does.
+
+With no `--fake-video` file, Chrome's built-in test pattern is used. Point
+`--fake-video` at a `.y4m` or `.mjpeg` file to send something else, or use
+`--no-video-warmup` to never turn the camera on.
+
+This does not make the bot invisible or undetectable. It is listed in the
+participant list like anyone else, and it should be.
+
+## Reproducibility
+
+The project is built so that the same input produces the same output on
+another machine:
+
+- **Pinned dependencies.** `package-lock.json` is committed. Use `npm ci`, not
+  `npm install`, to get the exact versions that were tested. Only three
+  runtime dependencies: `playwright`, `exceljs`, `dotenv`.
+- **No hidden state.** Everything configurable lives in `.env` or on the
+  command line. `.env.example` lists every setting with its default.
+- **Deterministic parsing.** Turning a display name into an ID, section and
+  name is pure string handling in `src/services/parser.js`, with no network or
+  clock involved. The test suite pins the real display-name formats this
+  project has encountered, so a future change to the parser cannot silently
+  break them.
+- **Deterministic output.** Summary rows are sorted by student ID, snapshot
+  rows by ID then name. The same snapshots always produce the same sheet.
+- **Local timestamps.** Filenames and cells use your machine's local time with
+  the UTC offset recorded in Run Info, so a 21:22 class is not filed as 15:22.
+- **Self-describing runs.** The Run Info sheet records the class list used, the
+  threshold, and the per-snapshot counts, so a result can be audited later.
+- **Tests without a network.** `npm test` runs the whole logic layer, including
+  writing and reading back a real workbook, with no Zoom connection.
+
+```bash
+npm ci
+npm test
+```
+
+## Project layout
+
+```
+src/
+  cli.js                 Argument parsing, command loop, scheduling, shutdown
+  config/
+    constants.js         Defaults and .env loading
+    selectors.js         Every Zoom DOM selector, in one place
+  browser/
+    engine.js            Headless Chrome launch, with fallbacks
+    authSetup.js         One-time visible sign-in
+    zoomContext.js       Page or #webclient iframe, whichever is live
+  zoom/
+    navigator.js         Link and ID parsing, joining, waiting room
+    scraper.js           Reads the virtualised participant list
+    media.js             Camera warm-up, microphone muting
+    monitor.js           Notices the meeting ending or the bot being removed
+  services/
+    parser.js            Display name to ID, section and name
+    roster.js            Class list loading and matching
+    session.js           Snapshot merging and presence percentages
+    workbook.js          Excel and CSV writing
+    clock.js             Local-time helpers
+    logger.js            Timestamped console output
+test/
+  run.js                 40 assertions, no dev dependencies
+```
+
+## Troubleshooting
+
+**A snapshot captured far fewer people than the last one.** The bot warns when
+this happens and the fix is to run `snap` again. The participant list is
+virtualised, so only rows in view exist in the page. Each snapshot now scrolls
+back to the top before reading; if a count still looks short, compare it with
+the `Zoom reports N` figure in the log.
+
+**`No usable browser could be launched`.** Install Google Chrome, or run
+`npx playwright install chromium`.
+
+**It never gets into the meeting.** A waiting room is probably enabled and the
+host has to admit the bot. The default wait is three minutes, changed with
+`JOIN_TIMEOUT_MS`.
+
+**Nobody was captured at all.** A screenshot is written to
+`exports/debug_<timestamp>.png` and the controls the bot could see are logged.
+Zoom changes its markup from time to time; `src/config/selectors.js` is where
+to add new ones.
+
+**Students show up as `Unlisted`.** Their display name has no ID that matches
+your class list. Either add them to `data/students.csv` or ask them to put
+their ID in their Zoom name.
+
+**Chrome will not sign in during `npm run auth`.** Set `CHROME_PATH` in `.env`
+to the full path of `chrome.exe`.
+
+## License
+
+MIT. See `LICENSE`. Replace the copyright holder with your own name if you
+fork it.
