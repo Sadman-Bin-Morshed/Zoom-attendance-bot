@@ -2,8 +2,8 @@
 
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { PROFILE_DIR, HEADLESS, FAKE_VIDEO_FILE } = require('../config/constants');
-const log = require('../services/logger');
+const { PROFILE_DIR, HEADLESS, FAKE_VIDEO_FILE } = require('../settings');
+const log = require('../util/log');
 
 function buildArgs({ fakeVideoFile }) {
   const args = [

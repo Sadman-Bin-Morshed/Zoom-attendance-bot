@@ -1,14 +1,20 @@
 {
   "name": "zoom-attendance-bot",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Headless CLI bot that joins a Zoom meeting, captures the participant roster and exports attendance to Excel",
-  "main": "src/cli.js",
+  "main": "src/cli/runner.js",
   "bin": {
-    "zoom-attendance": "src/cli.js"
+    "zoom-attendance": "bin/attendance.js"
   },
+  "files": [
+    "bin",
+    "src",
+    "data/students.example.csv",
+    ".env.example"
+  ],
   "scripts": {
-    "start": "node src/cli.js",
-    "auth": "node src/browser/authSetup.js",
+    "start": "node bin/attendance.js",
+    "auth": "node bin/signin.js",
     "test": "node test/run.js",
     "postinstall": "playwright install chromium --no-shell || exit 0"
   },

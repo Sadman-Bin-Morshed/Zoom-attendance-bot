@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-42%20passing-2EAD33">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-73%20passing-2EAD33">
   <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-3-blue">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-lightgrey">
   <img alt="Reproducible builds" src="https://img.shields.io/badge/install-npm%20ci%20pinned-764abc">
@@ -213,7 +213,7 @@ another machine:
 - **No hidden state.** Everything configurable lives in `.env` or on the
   command line. `.env.example` lists every setting with its default.
 - **Deterministic parsing.** Turning a display name into an ID, section and
-  name is pure string handling in `src/services/parser.js`, with no network or
+  name is pure string handling in `src/attendance/display-name.js`, with no network or
   clock involved. The test suite pins the real display-name formats this
   project has encountered, so a future change to the parser cannot silently
   break them.
@@ -224,7 +224,9 @@ another machine:
 - **Self-describing runs.** The Run Info sheet records the class list used, the
   threshold, and the per-snapshot counts, so a result can be audited later.
 - **Tests without a network.** `npm test` runs the whole logic layer, including
-  writing and reading back a real workbook, with no Zoom connection.
+  argument parsing, the interactive commands, and writing and reading back a
+  real workbook, with no Zoom connection and no dev dependencies. One suite per
+  module, discovered automatically from `test/*.test.js`.
 
 ```bash
 npm ci
@@ -233,30 +235,54 @@ npm test
 
 ## Project layout
 
+Folders are named for what the code in them is responsible for: `meeting/` is
+everything about driving a live Zoom meeting, `attendance/` is the domain logic
+that turns names into attendance and knows nothing about browsers, `report/`
+writes the output files, and `cli/` is the command-line surface. Entry points
+live in `bin/` so it is obvious which files are meant to be run.
+
 ```
+bin/
+  attendance.js          Entry point for `npm start`
+  signin.js              Entry point for `npm run auth`, the one-time sign-in
+
 src/
-  cli.js                 Argument parsing, command loop, scheduling, shutdown
-  config/
-    constants.js         Defaults and .env loading
+  settings.js            Defaults, and .env loading
+
+  meeting/               Being in a live Zoom meeting
+    browser.js           Headless Chrome launch, with fallbacks
+    frame.js             Page or #webclient iframe, whichever is live
+    join.js              Link and ID parsing, joining, waiting room
+    participants.js      Reads the virtualised participant list
+    devices.js           Camera warm-up, microphone muting
+    lifecycle.js         Notices the meeting ending or the bot being removed
     selectors.js         Every Zoom DOM selector, in one place
-  browser/
-    engine.js            Headless Chrome launch, with fallbacks
-    authSetup.js         One-time visible sign-in
-    zoomContext.js       Page or #webclient iframe, whichever is live
-  zoom/
-    navigator.js         Link and ID parsing, joining, waiting room
-    scraper.js           Reads the virtualised participant list
-    media.js             Camera warm-up, microphone muting
-    monitor.js           Notices the meeting ending or the bot being removed
-  services/
-    parser.js            Display name to ID, section and name
-    roster.js            Class list loading and matching
+
+  attendance/            Turning display names into attendance
+    display-name.js      One display name into ID, section and name
+    class-list.js        students.csv loading and matching
     session.js           Snapshot merging and presence percentages
-    workbook.js          Excel and CSV writing
-    clock.js             Local-time helpers
-    logger.js            Timestamped console output
+    groups.js            "In the meeting" and "Waiting Room"
+
+  report/                Output files
+    excel.js             The workbook: Summary, snapshots, Run Info
+    csv.js               The flat CSV summary
+
+  cli/                   The command-line surface
+    options.js           Argument parsing and the usage text
+    commands.js          The interactive commands, as a table
+    runner.js            Orchestrates one run start to finish
+    prompt.js            readline wrapper
+
+  util/
+    local-time.js        Local-time formatting
+    log.js               Timestamped console output
+
 test/
-  run.js                 42 assertions, no dev dependencies
+  run.js                 Discovers and runs every *.test.js
+  harness.js             The assertion helper and stdout capture
+  fixtures.js            Real display names, and a sample class list
+  *.test.js              One suite per module, 73 assertions
 ```
 
 ## Troubleshooting
@@ -282,7 +308,7 @@ host has to admit the bot. The default wait is three minutes, changed with
 
 **Nobody was captured at all.** A screenshot is written to
 `exports/debug_<timestamp>.png` and the controls the bot could see are logged.
-Zoom changes its markup from time to time; `src/config/selectors.js` is where
+Zoom changes its markup from time to time; `src/meeting/selectors.js` is where
 to add new ones.
 
 **Students show up as `Unlisted`.** Their display name has no ID that matches

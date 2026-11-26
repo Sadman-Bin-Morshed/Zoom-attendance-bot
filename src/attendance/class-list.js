@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('fs');
-const { idKeyOf, nameKeyOf } = require('./parser');
+const { idKeyOf, nameKeyOf } = require('./display-name');
 
 // Minimal RFC4180 CSV reader. Avoids a dependency for one small file.
 function parseCsv(text) {

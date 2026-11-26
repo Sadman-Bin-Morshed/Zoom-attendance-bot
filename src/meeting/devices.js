@@ -1,6 +1,6 @@
 'use strict';
 
-const log = require('../services/logger');
+const log = require('../util/log');
 
 // Reads the accessible labels of every in-meeting control, without clicking.
 async function readControlLabels(ctx) {

@@ -1,6 +1,6 @@
 'use strict';
 
-const { WEBCLIENT_IFRAME } = require('../config/selectors');
+const { WEBCLIENT_IFRAME } = require('./selectors');
 
 /**
  * The Zoom web client sometimes renders inside an iframe and sometimes directly

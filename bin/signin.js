@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { PROFILE_DIR } = require('../config/constants');
+const { PROFILE_DIR } = require('../src/settings');
 
 // This is the one step that needs a visible browser. Zoom and Google sign-in
 // pages routinely refuse automated browsers, so the login happens in the real

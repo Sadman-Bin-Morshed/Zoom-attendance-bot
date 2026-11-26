@@ -1,6 +1,6 @@
 'use strict';
 
-const { getZoomContext } = require('../browser/zoomContext');
+const { getZoomContext } = require('./frame');
 
 const ENDED_PATTERNS = [
   /this meeting has been ended/i,

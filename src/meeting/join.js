@@ -1,9 +1,9 @@
 'use strict';
 
-const { BOT_NAME, JOIN_TIMEOUT_MS } = require('../config/constants');
-const { NAME_INPUT, JOIN_BUTTON, CONSENT_BUTTON } = require('../config/selectors');
-const { getZoomContext } = require('../browser/zoomContext');
-const log = require('../services/logger');
+const { BOT_NAME, JOIN_TIMEOUT_MS } = require('../settings');
+const { NAME_INPUT, JOIN_BUTTON, CONSENT_BUTTON } = require('./selectors');
+const { getZoomContext } = require('./frame');
+const log = require('../util/log');
 
 /**
  * Accepts any of these and produces a meeting ID plus passcode:

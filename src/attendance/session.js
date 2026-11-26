@@ -1,10 +1,8 @@
 'use strict';
 
-const { parseParticipant, isSelf, nameKeyOf } = require('./parser');
-const { matchStudent } = require('./roster');
-
-const IN_MEETING = 'In the meeting';
-const WAITING_ROOM = 'Waiting Room';
+const { parseParticipant, isSelf, nameKeyOf } = require('./display-name');
+const { matchStudent } = require('./class-list');
+const { IN_MEETING, WAITING_ROOM } = require('./groups');
 
 /**
  * Holds every snapshot taken during one run and works out, per student, how
@@ -202,4 +200,4 @@ class Session {
   }
 }
 
-module.exports = { Session, IN_MEETING, WAITING_ROOM };
+module.exports = { Session };

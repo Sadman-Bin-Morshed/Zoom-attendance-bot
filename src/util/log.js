@@ -1,6 +1,6 @@
 'use strict';
 
-const { localClockTime } = require('./clock');
+const { localClockTime } = require('./local-time');
 
 let quiet = false;
 

@@ -2,7 +2,7 @@
 
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '..');
 require('dotenv').config({ path: path.join(ROOT, '.env') });
 
 function asBool(value, fallback) {

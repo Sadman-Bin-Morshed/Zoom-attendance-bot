@@ -1,17 +1,17 @@
 'use strict';
 
 const path = require('path');
-const { EXPORTS_DIR } = require('../config/constants');
+const { EXPORTS_DIR } = require('../settings');
 const {
   PARTICIPANT_NAME_ROWS,
   PARTICIPANTS_PANEL,
   LIST_SCROLLERS,
   DIALOG_CONTAINERS,
-} = require('../config/selectors');
-const { getZoomContext } = require('../browser/zoomContext');
-const { IN_MEETING, WAITING_ROOM } = require('../services/session');
-const { localFileStamp } = require('../services/clock');
-const log = require('../services/logger');
+} = require('./selectors');
+const { getZoomContext } = require('./frame');
+const { IN_MEETING, WAITING_ROOM } = require('../attendance/groups');
+const { localFileStamp } = require('../util/local-time');
+const log = require('../util/log');
 
 const MAX_SCROLL_ROUNDS = 120;
 
@@ -171,11 +171,11 @@ async function resetScroll(ctx) {
 async function readVisibleRows(ctx) {
   try {
     return await ctx.evaluate(
-      ({ nameSelector, panelSelector }) => {
+      ({ nameSelector, panelSelector, inMeeting, waitingRoom }) => {
         const panel = document.querySelector(panelSelector) || document.body;
         const walker = document.createTreeWalker(panel, NodeFilter.SHOW_ELEMENT);
         const rows = [];
-        let group = 'In the meeting';
+        let group = inMeeting;
 
         while (walker.nextNode()) {
           const el = walker.currentNode;
@@ -183,8 +183,8 @@ async function readVisibleRows(ctx) {
 
           if (/section|header|title|waiting/i.test(className)) {
             const text = (el.textContent || '').trim().slice(0, 60);
-            if (/waiting\s*room/i.test(text)) group = 'Waiting Room';
-            else if (/in\s*(the\s*)?meeting/i.test(text)) group = 'In the meeting';
+            if (/waiting\s*room/i.test(text)) group = waitingRoom;
+            else if (/in\s*(the\s*)?meeting/i.test(text)) group = inMeeting;
           }
 
           if (el.matches && el.matches(nameSelector)) {
@@ -201,19 +201,24 @@ async function readVisibleRows(ctx) {
           items.forEach(item => {
             const aria = item.getAttribute('aria-label');
             if (aria) {
-              rows.push({ raw: aria.split(',')[0].trim(), group: 'In the meeting' });
+              rows.push({ raw: aria.split(',')[0].trim(), group: inMeeting });
               return;
             }
             const span = item.querySelector('span');
             if (span && span.textContent.trim()) {
-              rows.push({ raw: span.textContent.trim(), group: 'In the meeting' });
+              rows.push({ raw: span.textContent.trim(), group: inMeeting });
             }
           });
         }
 
         return rows;
       },
-      { nameSelector: PARTICIPANT_NAME_ROWS, panelSelector: PARTICIPANTS_PANEL }
+      {
+        nameSelector: PARTICIPANT_NAME_ROWS,
+        panelSelector: PARTICIPANTS_PANEL,
+        inMeeting: IN_MEETING,
+        waitingRoom: WAITING_ROOM,
+      }
     );
   } catch (_) {
     return [];
@@ -325,4 +330,4 @@ async function scrapeParticipants(page) {
   return { entries, expected, capturedAt: new Date() };
 }
 
-module.exports = { scrapeParticipants, IN_MEETING, WAITING_ROOM };
+module.exports = { scrapeParticipants };
