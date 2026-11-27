@@ -34,10 +34,10 @@ them resolve to a student ID, a section and a name:
 
 | Zoom display name | ID | Section | Name |
 | --- | --- | --- | --- |
-| `Imam_3DM_C211064R` | C211064R | DM | from your class list |
+| `Demo Name_3DM_C211064R` | C211064R | DM | Demo Name |
 | `C253061(3CM)` | C253061 | CM | from your class list |
-| `Hasibul islam (C231024) 3cm` | C231024 | CM | from your class list |
-| `Trishan Das C253093 CM` | C253093 | CM | from your class list |
+| `Demo Name (C231024) 3cm` | C231024 | CM | Demo Name |
+| `Demo Name C253093 CM` | C253093 | CM | Demo Name |
 | `3DM - C253145` | C253145 | DM | from your class list |
 
 Take several snapshots during a class and the summary sheet shows how much of
