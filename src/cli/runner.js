@@ -20,6 +20,7 @@ const { localTimestamp } = require('../util/local-time');
 const log = require('../util/log');
 const { createPrompt, ask } = require('./prompt');
 const { handleCommand, COMMAND_HINT } = require('./commands');
+const { TuiApp } = require('../tui/app');
 
 async function run(options) {
   const exportsDir = options.out ? path.resolve(options.out) : settings.EXPORTS_DIR;
@@ -31,7 +32,13 @@ async function run(options) {
   const fakeVideo = options.fakeVideo ? path.resolve(options.fakeVideo) : settings.FAKE_VIDEO_FILE;
 
   const interactive = Boolean(process.stdin.isTTY) && !options.once;
+  // The dashboard needs a terminal it can take over. Anything else, including
+  // a pipe, a scheduled run or --quiet, falls back to plain output.
+  const useTui =
+    interactive && Boolean(process.stdout.isTTY) && !options.noTui && !options.quiet;
   let rl = null;
+  let tui = null;
+  let tuiFinished = null;
 
   let meetingInput = options.meeting;
   let passcode = options.passcode;
@@ -164,6 +171,13 @@ async function run(options) {
     if (shuttingDown) return;
     shuttingDown = true;
 
+    // Give the terminal back before anything else is printed, so the closing
+    // summary is not written over the dashboard.
+    if (tui) {
+      tui.setPhase('leaving');
+      tui.stop();
+    }
+
     if (reason) log.step(reason);
     if (autoTimer) clearInterval(autoTimer);
     if (monitor) monitor.stop();
@@ -183,7 +197,7 @@ async function run(options) {
           log.plain(`  Present        ${rows.filter(r => r.status === 'Present').length}`);
           log.plain(`  Partial        ${rows.filter(r => r.status === 'Partial').length}`);
           log.plain(`  Absent         ${rows.filter(r => r.status === 'Absent').length}`);
-          log.plain(`  Not on roster  ${rows.filter(r => r.status === 'Unlisted').length}`);
+          log.plain(`  Retake/recourse ${rows.filter(row => !row.inRoster).length}`);
           log.plain('');
         }
       } else {
@@ -199,6 +213,7 @@ async function run(options) {
       // Already closed.
     }
     if (rl) rl.close();
+    if (tuiFinished) tuiFinished();
   };
 
   process.once('SIGINT', () => {
@@ -210,6 +225,28 @@ async function run(options) {
   });
 
   try {
+    const context = {
+      session,
+      roster,
+      outputPath,
+      queueSnap,
+      saveWorkbook,
+      shutdown,
+      isShuttingDown: () => shuttingDown,
+    };
+
+    if (useTui) {
+      tui = new TuiApp({
+        session,
+        botName,
+        outputPath,
+        handleCommand,
+        context,
+      });
+      tui.start();
+      tui.setPhase('joining');
+    }
+
     await joinMeeting(engine.page, {
       url: meetingInput,
       meetingId: meetingInput,
@@ -221,8 +258,11 @@ async function run(options) {
     await ensureMuted(ctx);
     await videoWarmup(ctx, engine.page, warmupSeconds);
 
+    if (tui) tui.setPhase('in-meeting');
+
     monitor = startMeetingMonitor(engine.page, {
       onEnded: reason => {
+        if (tui) tui.setPhase('ended');
         shutdown(reason).then(() => process.exit(0));
       },
     });
@@ -247,27 +287,26 @@ async function run(options) {
       return;
     }
 
+    if (tui) {
+      // The dashboard drives itself from here; wait for it to shut down.
+      await new Promise(resolve => {
+        tuiFinished = resolve;
+      });
+      return;
+    }
+
     rl = rl || createPrompt();
     log.plain('');
     log.plain(`  In the meeting as "${botName}" at ${localTimestamp()}`);
     log.plain(`  ${COMMAND_HINT}`);
     log.plain('');
 
-    const context = {
-      session,
-      roster,
-      outputPath,
-      queueSnap,
-      saveWorkbook,
-      shutdown,
-      isShuttingDown: () => shuttingDown,
-    };
-
     while (!shuttingDown) {
       const input = await ask(rl, 'command > ');
       await handleCommand(input, context);
     }
   } catch (error) {
+    if (tui) tui.stop();
     log.error(error.message);
     await shutdown(null, { finalSnap: session.snapCount > 0 });
     process.exitCode = 1;

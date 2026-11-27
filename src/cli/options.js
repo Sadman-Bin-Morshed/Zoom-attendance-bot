@@ -27,12 +27,16 @@ Options
   --video-warmup <sec>   Seconds to hold the camera on after joining (default: 4)
   --no-video-warmup      Never turn the camera on
   --fake-video <file>    .y4m or .mjpeg clip to feed Chrome's fake camera
+  --no-tui               Plain scrolling output instead of the dashboard
   --headful              Show the browser window (for debugging and first login)
   --csv                  Also write a flat CSV summary
   --quiet                Only print warnings and errors
   --help                 Show this message
 
-Interactive commands once in the meeting
+Dashboard keys (the default when run in a terminal)
+  s snap    c count    d drop    l label    r redraw    q quit
+
+Interactive commands with --no-tui
   snap      Take a snapshot and save the workbook
   count     Headcount only, nothing written to disk
   drop [n]  Discard snapshot n, or the last one, and resave
@@ -69,6 +73,7 @@ function parseArgs(argv) {
     videoWarmup: null,
     fakeVideo: null,
     headful: false,
+    noTui: false,
     csv: false,
     quiet: false,
     help: false,
@@ -110,6 +115,7 @@ function parseArgs(argv) {
       case '--once': options.once = true; break;
       case '--split-files': options.splitFiles = true; break;
       case '--no-video-warmup': options.videoWarmup = 0; break;
+      case '--no-tui': options.noTui = true; break;
       case '--headful': options.headful = true; break;
       case '--csv': options.csv = true; break;
       case '--quiet': options.quiet = true; break;

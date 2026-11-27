@@ -50,6 +50,33 @@ module.exports = async ({ test }) => {
     assert.strictEqual(snap.unlisted.length, 1);
   });
 
+  await test('an off-list student who attended reads as Present, not Unlisted', () => {
+    // Retake and recourse students are not on the class list, but they were
+    // in the room. Status is about attendance; Enrolment carries the rest.
+    const session = newSession();
+    session.addSnap({ entries: [{ raw: 'C211064R Ishraq 3DM' }, { raw: 'C253033 Nusrat' }] });
+    session.addSnap({ entries: [{ raw: 'C211064R Ishraq 3DM' }, { raw: 'C253033 Nusrat' }] });
+
+    const rows = session.summary();
+    const retake = rows.find(row => row.id === 'C211064R');
+    assert.strictEqual(retake.percent, 100);
+    assert.strictEqual(retake.status, 'Present', 'attended every snapshot');
+    assert.strictEqual(retake.inRoster, true, 'this one happens to be on the sample list');
+
+    const offList = rows.find(row => row.id === 'C777777');
+    assert.strictEqual(offList, undefined);
+  });
+
+  await test('a student absent from the list is still Absent, not Present', () => {
+    const session = newSession();
+    session.addSnap({ entries: [{ raw: 'C999111 Stranger CM' }] });
+    const rows = session.summary();
+    assert.strictEqual(rows.find(row => row.id === 'C999111').status, 'Present');
+    assert.strictEqual(rows.find(row => row.id === 'C999111').inRoster, false);
+    assert.strictEqual(rows.find(row => row.id === 'C999999').status, 'Absent');
+    assert.ok(rows.every(row => row.status !== 'Unlisted'), 'Unlisted is no longer a status');
+  });
+
   await test('computes presence across snapshots', () => {
     const session = newSession();
     for (let i = 0; i < 4; i += 1) {

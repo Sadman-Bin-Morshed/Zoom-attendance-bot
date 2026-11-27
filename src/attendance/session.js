@@ -234,11 +234,14 @@ class Session {
       .map(row => {
         const present = row.seenIn.size;
         const percent = total > 0 ? Math.round((present / total) * 100) : 0;
+        // Status is about attendance only. Whether someone is on the class
+        // list is a separate fact, carried by `inRoster` and shown in the
+        // Enrolment column, so a retake student who attended the whole class
+        // reads as Present rather than being lumped in as "Unlisted".
         let status;
         if (present === 0) status = 'Absent';
         else if (percent >= this.threshold) status = 'Present';
         else status = 'Partial';
-        if (!row.inRoster && this.roster) status = present > 0 ? 'Unlisted' : 'Absent';
 
         return {
           ...row,

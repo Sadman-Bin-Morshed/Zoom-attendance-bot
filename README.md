@@ -10,11 +10,11 @@
   <img alt="Node 18 or newer" src="https://img.shields.io/badge/node-18%2B-339933?logo=nodedotjs&logoColor=white">
   <img alt="Built with Playwright" src="https://img.shields.io/badge/playwright-1.49-2EAD33?logo=playwright&logoColor=white">
   <img alt="Exports xlsx" src="https://img.shields.io/badge/output-xlsx%20%7C%20csv-217346?logo=microsoftexcel&logoColor=white">
-  <img alt="Headless CLI" src="https://img.shields.io/badge/runtime-headless%20CLI-111111?logo=windowsterminal&logoColor=white">
+  <img alt="Headless CLI with a TUI" src="https://img.shields.io/badge/runtime-headless%20CLI%20%2B%20TUI-111111?logo=windowsterminal&logoColor=white">
 </p>
 
 <p align="center">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-95%20passing-2EAD33">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-119%20passing-2EAD33">
   <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-3-blue">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-lightgrey">
   <img alt="Reproducible builds" src="https://img.shields.io/badge/install-npm%20ci%20pinned-764abc">
@@ -43,6 +43,45 @@ them resolve to a student ID, a section and a name:
 Take several snapshots during a class and the summary sheet shows how much of
 the class each student was actually present for, not just whether their name
 appeared once.
+
+## The dashboard
+
+Run in a terminal and the bot takes over the screen with a live dashboard:
+present and absent per section, how full each section is, the snapshots so far
+and a running activity log.
+
+```
+╭────────────────────────────────────────────────────────────────────────╮
+│ zoom-attendance-bot  › CSE-3101                               22:37:05 │
+╰────────────────────────────────────────────────────────────────────────╯
+
+  ● In the meeting   as "Class Attendance"   elapsed 25:10
+
+  SECTION      PRESENT  ABSENT   RATE
+  CM                12      33   ████░░░░░░░░░░░░  27%
+  DM                17      29   ██████░░░░░░░░░░  37%
+  unassigned         2       -   not on the class list
+  ────────────────────────────────────────────────────
+  TOTAL             31      62  6 retake/recourse
+
+  Snapshots  3   captured 31, 29, 31
+  Workbook   exports/Attendance_CSE-3101_2026-11-27_2237.xlsx
+
+╭─ activity ─────────────────────────────────────────────────────────────╮
+│ 22:27:05  Snapshot 2 captured 29, down from 31. Run snap again.        │
+│ 22:36:35  Snapshot 3 saved.                                            │
+╰────────────────────────────────────────────────────────────────────────╯
+  s snap   c count   d drop   l label   q quit
+```
+
+Single keypresses do the work: `s` snapshot, `c` headcount, `d` drop the last
+snapshot, `l` rename the class, `r` redraw, `q` leave and save. The terminal is
+handed back cleanly on exit, including after Ctrl+C or a crash.
+
+It is drawn with no dependencies at all, repaints only the lines that changed,
+and follows `NO_COLOR`. On a terminal without UTF-8 it falls back to ASCII
+boxes. `--no-tui` gives the plain scrolling output instead, which is also what
+you get when output is piped, in a scheduled run, or with `--quiet`.
 
 ## Sections
 
@@ -159,6 +198,9 @@ terminal, it asks for the link instead.
 | `label <name>` | Change the class label |
 | `exit` | Leave the meeting and save |
 
+These are the `--no-tui` commands; the dashboard binds the same actions to
+single keys.
+
 `Ctrl+C` saves what was captured and closes Chrome rather than leaving it
 running.
 
@@ -182,6 +224,7 @@ running.
 | `--video-warmup <sec>` | `4` | Hold the camera on this long after joining |
 | `--no-video-warmup` | off | Never turn the camera on |
 | `--fake-video <file>` | none | `.y4m` or `.mjpeg` clip for the fake camera |
+| `--no-tui` | off | Plain scrolling output instead of the dashboard |
 | `--headful` | off | Show the window, for debugging |
 | `--csv` | off | Also write a flat CSV summary |
 | `--quiet` | off | Warnings and errors only |
@@ -229,9 +272,11 @@ status.
 | `Present` | Appeared in at least `--threshold` percent of snapshots |
 | `Partial` | Appeared in some, but under the threshold |
 | `Absent` | On your class list, never captured |
-| `Unlisted` | Captured, but not on your class list |
 
-The `Enrolment` column separately shows `Listed` or `Retake or recourse`.
+Status reports attendance only. Whether a student is on your class list is a
+separate fact, shown in the `Enrolment` column as `Listed` or
+`Retake or recourse`, so a retake student who attended the whole class reads
+as `Present`.
 
 **AM, BM, CM, DM** are the same students split one sheet per section, ready to
 read, print or send on their own. Students with no section land on
@@ -330,15 +375,23 @@ src/
     runner.js            Orchestrates one run start to finish
     prompt.js            readline wrapper
 
+  tui/                   The dashboard, no dependencies
+    app.js               Keys, timers and state, wired to the commands
+    layout.js            State to lines; pure, so it is testable
+    screen.js            Alternate buffer, and line-diffed repainting
+    state.js             Per-section counts from a session
+    text.js              Width and truncation that understand colour codes
+    theme.js             Colours and box drawing, with plain fallbacks
+
   util/
     local-time.js        Local-time formatting
-    log.js               Timestamped console output
+    log.js               Timestamped output, redirectable into the dashboard
 
 test/
   run.js                 Discovers and runs every *.test.js
   harness.js             The assertion helper and stdout capture
   fixtures.js            Real display names, and a sample class list
-  *.test.js              One suite per module, 95 assertions
+  *.test.js              One suite per module, 119 assertions
 ```
 
 ## Troubleshooting
@@ -367,7 +420,7 @@ host has to admit the bot. The default wait is three minutes, changed with
 Zoom changes its markup from time to time; `src/meeting/selectors.js` is where
 to add new ones.
 
-**Students show up as `Unlisted` or `Retake or recourse`.** Their ID is not on
+**Students show up as `Retake or recourse`.** Their ID is not on
 your class list. That is expected for retake and recourse students; for anyone
 else, add them to `data/students.csv`.
 

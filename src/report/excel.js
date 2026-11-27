@@ -10,13 +10,11 @@ const STATUS_FILL = {
   Present: 'FFE6F4EA',
   Partial: 'FFFEF7E0',
   Absent: 'FFFCE8E6',
-  Unlisted: 'FFE8EAED',
 };
 const STATUS_FONT = {
   Present: 'FF137333',
   Partial: 'FF8A6400',
   Absent: 'FFC5221F',
-  Unlisted: 'FF3C4043',
 };
 
 function styleHeader(row) {
@@ -213,7 +211,7 @@ function addRunSheet(book, session, rows) {
   const present = rows.filter(r => r.status === 'Present').length;
   const partial = rows.filter(r => r.status === 'Partial').length;
   const absent = rows.filter(r => r.status === 'Absent').length;
-  const unlisted = rows.filter(r => r.status === 'Unlisted').length;
+  const offList = rows.filter(row => !row.inRoster).length;
 
   const facts = [
     ['Class label', session.label],
@@ -226,9 +224,9 @@ function addRunSheet(book, session, rows) {
     ['Present', session.roster ? present : 'n/a'],
     ['Partial', session.roster ? partial : 'n/a'],
     ['Absent', session.roster ? absent : 'n/a'],
-    ['Captured but not on roster', session.roster ? unlisted : 'n/a'],
+    ['Retake or recourse', session.roster ? offList : 'n/a'],
     ['Presence threshold', `${session.threshold}% of snapshots`],
-    ['Retake or recourse', `${rows.filter(row => !row.inRoster).length} captured but not on the class list`],
+    ['Presence threshold note', 'Status reports attendance only; see the Enrolment column'],
     ['Bot display name', session.botName],
   ];
 
