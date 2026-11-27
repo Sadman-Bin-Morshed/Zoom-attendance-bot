@@ -5,16 +5,17 @@ const { createSectionMatcher } = require('./sections');
 // Turns a free-form Zoom display name into { id, idKey, name, section }.
 //
 // Real display names seen in this project's own exports:
-//   "C-253033(3B)"                     -> C253033 / 3B
-//   "Ishraq_3D_C211064R"               -> C211064R / 3D / Ishraq
-//   "3D  C221151R"                     -> C221151R / 3D
-//   "Jahid_253152_3D"                  -> 253152 / 3D / Jahid
-//   "(3A - C253002) Sumaiya Momo"      -> C253002 / 3A / Sumaiya Momo
-//   "Tamim (C221015) -3D"              -> C221015 / 3D / Tamim
-//   "C253016 , 3B"                     -> C253016 / 3B / (name from roster)
+//   "C-253033(3CM)"                    -> C253033 / CM
+//   "Demo_3DM_C211064R"                -> C211064R / DM / Demo
+//   "3DM  C221151R"                    -> C221151R / DM
+//   "Sample_253152_3DM"                -> 253152 / DM / Sample
+//   "(3AM - C253002) Demo Name"        -> C253002 / AM / Demo Name
+//   "Example (C221015) -3DM"           -> C221015 / DM / Example
+//   "C253016 , 3BM"                    -> C253016 / BM / (name from class list)
 //
 // The old single regex /([A-Za-z]?\d{5,9})/ dropped the "C" from "C-253033"
-// and the trailing "R" from "C211064R", and left "3D" stuck inside the name.
+// and the trailing "R" from "C211064R", and left the section stuck inside the
+// name. Names shown here are placeholders, not real students.
 
 // Optional single letter prefix, optional - or _ separator, 5-9 digits,
 // optional single trailing letter. Surrounded by non-alphanumerics so it can

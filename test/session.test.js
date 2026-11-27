@@ -54,8 +54,8 @@ module.exports = async ({ test }) => {
     // Retake and recourse students are not on the class list, but they were
     // in the room. Status is about attendance; Enrolment carries the rest.
     const session = newSession();
-    session.addSnap({ entries: [{ raw: 'C211064R Ishraq 3DM' }, { raw: 'C253033 Nusrat' }] });
-    session.addSnap({ entries: [{ raw: 'C211064R Ishraq 3DM' }, { raw: 'C253033 Nusrat' }] });
+    session.addSnap({ entries: [{ raw: 'C211064R Demo 3DM' }, { raw: 'C253033 Nusrat' }] });
+    session.addSnap({ entries: [{ raw: 'C211064R Demo 3DM' }, { raw: 'C253033 Nusrat' }] });
 
     const rows = session.summary();
     const retake = rows.find(row => row.id === 'C211064R');

@@ -5,10 +5,10 @@
 // Sections here look like 3AM, 3BM, 3CM, 3DM: a year digit and a two-letter
 // code. People write them inconsistently, so all of these have to resolve:
 //
-//   "Imam_3DM_C211064R"        3DM
+//   "Demo_3DM_C211064R"        3DM
 //   "C253061(3CM)"             3CM
-//   "Hasibul islam 3cm"        3CM
-//   "Trishan Das C253093 CM"   3CM   (the year digit left off)
+//   "Demo name 3cm"        3CM
+//   "Demo Person C253093 CM"   3CM   (the year digit left off)
 //   "3 DM C241066"             3DM
 //
 // Giving the known section names (SECTIONS in .env, or --sections) makes this
@@ -22,10 +22,10 @@
 //
 // Real display names these have to handle:
 //
-//   "Imam_3DM_C211064R"        DM
+//   "Demo_3DM_C211064R"        DM
 //   "C253061(3CM)"             CM
-//   "Hasibul islam 3cm"        CM
-//   "Trishan Das C253093 CM"   CM   (no semester digit)
+//   "Demo name 3cm"            CM
+//   "Sample Student C253093 CM"  CM   (no semester digit)
 //   "3 DM C241066"             DM
 //
 // Anything else section-shaped is still reported, so an oddity stays visible.

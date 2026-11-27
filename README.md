@@ -239,10 +239,10 @@ to change to reuse the project:
 
 ```csv
 id,name,section
-C253002,Sultan Mahmud,AM
-C253016,Md. Shadman Chowdhury Joy,BM
-C253093,Trishan Das,CM
-C241066,Atike Mahabub,DM
+C253002,Demo Name,AM
+C253016,Sample Student,BM
+C253093,Example User,CM
+C241066,Test Person,DM
 ```
 
 Use the section code without the semester digit, so the file survives into next

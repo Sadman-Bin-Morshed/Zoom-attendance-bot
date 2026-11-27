@@ -66,7 +66,7 @@ module.exports = async ({ test }) => {
     assert.ok(isSelf('Class Attendance (Me)', 'Class Attendance'));
     assert.ok(isSelf('Class Attendance', 'Class Attendance'));
     assert.ok(isSelf('Someone Else (Me)', 'Class Attendance'));
-    assert.ok(!isSelf('C231045 - Sadman', 'Class Attendance'));
+    assert.ok(!isSelf('C231045 - Demo Name', 'Class Attendance'));
   });
 
   await test('handles empty and malformed input', () => {

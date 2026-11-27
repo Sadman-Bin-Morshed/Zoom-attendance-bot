@@ -45,8 +45,8 @@ module.exports = async ({ test }) => {
   });
 
   await test('resolves a bare section code written without the semester', () => {
-    assert.strictEqual(matcher.match('Trishan Das CM').section, 'CM');
-    assert.strictEqual(matcher.match('DM Rahman').section, 'DM');
+    assert.strictEqual(matcher.match('Demo Person CM').section, 'CM');
+    assert.strictEqual(matcher.match('DM Sample').section, 'DM');
   });
 
   await test('a number in front stops a time being read as a section', () => {
@@ -58,8 +58,8 @@ module.exports = async ({ test }) => {
   });
 
   await test('lowercase prose is not mistaken for a section', () => {
-    assert.strictEqual(matcher.match('i am sadman'), null);
-    assert.strictEqual(matcher.match('Md Am Khan'), null);
+    assert.strictEqual(matcher.match('i am ready'), null);
+    assert.strictEqual(matcher.match('Md Am Demo'), null);
   });
 
   await test('an unexpected section is kept but flagged', () => {
@@ -122,10 +122,10 @@ module.exports = async ({ test }) => {
     session.addSnap({
       entries: [
         { raw: 'C253061(3CM)' },
-        { raw: 'Imam_3DM_C211064R' },
+        { raw: 'Demo_3DM_C211064R' },
         { raw: 'C233094' },
-        { raw: '(3AM - C253002) Sumaiya' },
-        { raw: '3BM_C221170_Farhan' },
+        { raw: '(3AM - C253002) Demo' },
+        { raw: '3BM_C221170_Sample' },
         { raw: '3XM C999111 Oddity' },
       ],
     });
@@ -141,10 +141,10 @@ module.exports = async ({ test }) => {
     const session = new Session({ label: 'Class', botName: 'Bot', sections: SECTIONS });
     session.addSnap({
       entries: [
-        { raw: '(3AM - C253002) Sumaiya' },
-        { raw: '3BM_C221170_Farhan' },
+        { raw: '(3AM - C253002) Demo' },
+        { raw: '3BM_C221170_Sample' },
         { raw: 'C253061(3CM)' },
-        { raw: 'Imam_3DM_C211064R' },
+        { raw: 'Demo_3DM_C211064R' },
         { raw: 'C233094' },
       ],
     });
@@ -173,7 +173,7 @@ module.exports = async ({ test }) => {
     const dir = makeTempDir();
     const session = new Session({ label: 'CSE-3101', botName: 'Bot', sections: SECTIONS });
     session.addSnap({
-      entries: [{ raw: '(3AM - C253002) Sumaiya' }, { raw: 'Imam_3DM_C211064R' }],
+      entries: [{ raw: '(3AM - C253002) Demo' }, { raw: 'Demo_3DM_C211064R' }],
     });
 
     const written = await writeSectionWorkbooks(session, { exportsDir: dir });
