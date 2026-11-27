@@ -2,7 +2,12 @@
 
 const assert = require('assert');
 const path = require('path');
-const { loadRoster, matchStudent, parseCsv } = require('../src/attendance/class-list');
+const {
+  loadRoster,
+  matchStudent,
+  parseCsv,
+  restrictToSections,
+} = require('../src/attendance/class-list');
 const { parseParticipant } = require('../src/attendance/display-name');
 const { makeTempDir, writeClassList, removeTempDir } = require('./fixtures');
 
@@ -62,6 +67,23 @@ module.exports = async ({ test }) => {
   await test('returns null when there is no roster file', () => {
     assert.strictEqual(loadRoster(path.join(dir, 'missing.csv')), null);
     assert.strictEqual(loadRoster(null), null);
+  });
+
+  await test('restricting to sections keeps only those students', () => {
+    // A class only CM and DM attend should not report every AM student absent.
+    const only = restrictToSections(roster, 'BM');
+    assert.strictEqual(only.students.length, 2);
+    assert.ok(only.students.every(student => student.section === 'BM'));
+    assert.deepStrictEqual(only.restrictedTo, ['BM']);
+    assert.ok(only.byIdKey.has('253033'), 'lookups must still work after narrowing');
+    assert.strictEqual(matchStudent(only, parseParticipant('C999999 Never')), null);
+  });
+
+  await test('restricting accepts several sections, and no-op cases', () => {
+    assert.strictEqual(restrictToSections(roster, 'BM,DM').students.length, 3);
+    assert.strictEqual(restrictToSections(roster, 'bm , dm').students.length, 3);
+    assert.strictEqual(restrictToSections(roster, '').students.length, roster.students.length);
+    assert.strictEqual(restrictToSections(null, 'BM'), null);
   });
 
   removeTempDir(dir);

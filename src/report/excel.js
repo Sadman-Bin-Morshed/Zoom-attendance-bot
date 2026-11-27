@@ -32,8 +32,13 @@ function buildFilePath({ exportsDir, label, startedAt }) {
   return path.join(exportsDir, `Attendance_${safeLabel}_${localFileStamp(startedAt)}.xlsx`);
 }
 
-function addSummarySheet(book, session, rows) {
-  const sheet = book.addWorksheet('Summary', { views: [{ state: 'frozen', ySplit: 1 }] });
+/**
+ * One attendance sheet: a row per student with a column per snapshot. Used for
+ * the combined Summary and, with includeSection off, for each section's own
+ * sheet, so every sheet reads identically.
+ */
+function addAttendanceSheet(book, session, rows, { name, includeSection = true }) {
+  const sheet = book.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
 
   const snapColumns = session.snaps.map(snap => ({
     header: `S${snap.index}`,
@@ -45,7 +50,8 @@ function addSummarySheet(book, session, rows) {
     { header: '#', key: 'sl', width: 5 },
     { header: 'Student ID', key: 'id', width: 14 },
     { header: 'Student Name', key: 'name', width: 28 },
-    { header: 'Section', key: 'section', width: 9 },
+    ...(includeSection ? [{ header: 'Section', key: 'section', width: 9 }] : []),
+    { header: 'Enrolment', key: 'enrolment', width: 19 },
     ...snapColumns,
     { header: 'Snapshots Present', key: 'present', width: 18 },
     { header: 'Presence %', key: 'percent', width: 12 },
@@ -61,6 +67,7 @@ function addSummarySheet(book, session, rows) {
       id: row.id || '',
       name: row.name || '',
       section: row.section || '',
+      enrolment: row.inRoster ? 'Listed' : 'Retake or recourse',
       present: `${row.presentCount} of ${row.totalSnaps}`,
       percent: row.percent / 100,
       status: row.status,
@@ -73,7 +80,9 @@ function addSummarySheet(book, session, rows) {
     const added = sheet.addRow(values);
     added.getCell('sl').alignment = { horizontal: 'center' };
     added.getCell('id').alignment = { horizontal: 'center' };
-    added.getCell('section').alignment = { horizontal: 'center' };
+    if (includeSection) added.getCell('section').alignment = { horizontal: 'center' };
+    added.getCell('enrolment').alignment = { horizontal: 'center' };
+    if (!row.inRoster) added.getCell('enrolment').font = { italic: true, color: { argb: 'FF8A6400' } };
     added.getCell('percent').numFmt = '0%';
     added.getCell('percent').alignment = { horizontal: 'center' };
     session.snaps.forEach(snap => {
@@ -96,6 +105,50 @@ function addSummarySheet(book, session, rows) {
   }
 
   return sheet;
+}
+
+const NO_SECTION_SHEET = 'No Section';
+
+// Excel refuses these characters in a sheet name, and caps it at 31 chars.
+function safeSheetName(name) {
+  return String(name).replace(/[\\/?*[\]:]/g, '-').slice(0, 31) || 'Section';
+}
+
+/**
+ * Splits the summary into one sheet per section, so each section can be read,
+ * printed or sent on its own. Students whose section is unknown get their own
+ * sheet rather than being dropped.
+ */
+function addSectionSheets(book, session, rows) {
+  const order = session.sectionOrder();
+  const groups = new Map(order.map(section => [section, []]));
+  const noSection = [];
+
+  rows.forEach(row => {
+    if (!row.section) {
+      noSection.push(row);
+      return;
+    }
+    if (!groups.has(row.section)) groups.set(row.section, []);
+    groups.get(row.section).push(row);
+  });
+
+  const written = [];
+  for (const [section, sectionRows] of groups) {
+    if (sectionRows.length === 0) continue;
+    addAttendanceSheet(book, session, sectionRows, {
+      name: safeSheetName(section),
+      includeSection: false,
+    });
+    written.push({ section, rows: sectionRows });
+  }
+
+  if (noSection.length > 0) {
+    addAttendanceSheet(book, session, noSection, { name: NO_SECTION_SHEET, includeSection: false });
+    written.push({ section: '', rows: noSection });
+  }
+
+  return written;
 }
 
 function addSnapSheet(book, session, snap) {
@@ -168,14 +221,31 @@ function addRunSheet(book, session, rows) {
     ['Workbook written', localTimestamp(new Date())],
     ['Snapshots taken', session.snapCount],
     ['Roster file', session.roster ? session.roster.path : 'none (absences not calculated)'],
+    ['Sections', session.sections.known.join(', ') || 'detected from display names'],
     ['Roster size', session.roster ? session.roster.students.length : 'n/a'],
     ['Present', session.roster ? present : 'n/a'],
     ['Partial', session.roster ? partial : 'n/a'],
     ['Absent', session.roster ? absent : 'n/a'],
     ['Captured but not on roster', session.roster ? unlisted : 'n/a'],
     ['Presence threshold', `${session.threshold}% of snapshots`],
+    ['Retake or recourse', `${rows.filter(row => !row.inRoster).length} captured but not on the class list`],
     ['Bot display name', session.botName],
   ];
+
+  const order = [...session.sectionOrder(), ''];
+  order.forEach(section => {
+    const inSection = rows.filter(row => (row.section || '') === section);
+    if (inSection.length === 0) return;
+    const presentHere = inSection.filter(row => row.status === 'Present').length;
+    const absentHere = inSection.filter(row => row.status === 'Absent').length;
+    facts.push([
+      section || 'No section',
+      `${inSection.length} student(s): ${presentHere} present, ${absentHere} absent` +
+        (session.sections.known.length > 0 && section && !session.sections.known.includes(section)
+          ? '  (not one of the configured sections, check for a typo)'
+          : ''),
+    ]);
+  });
 
   session.snaps.forEach(snap => {
     facts.push([
@@ -183,7 +253,8 @@ function addRunSheet(book, session, rows) {
       `${localClockTime(snap.capturedAt)} - captured ${snap.captured.length}` +
         (snap.expected ? ` of ${snap.expected} reported by Zoom` : '') +
         (snap.waiting.length ? `, ${snap.waiting.length} in waiting room` : '') +
-        (snap.duplicatesMerged ? `, ${snap.duplicatesMerged} duplicate device(s) merged` : ''),
+        (snap.duplicatesMerged ? `, ${snap.duplicatesMerged} duplicate device(s) merged` : '') +
+        (snap.ignored ? `, ${snap.ignored} ignored account(s)` : ''),
     ]);
   });
 
@@ -209,7 +280,8 @@ async function writeSessionWorkbook(session, { exportsDir, filePath }) {
   book.modified = new Date();
 
   const rows = session.summary();
-  addSummarySheet(book, session, rows);
+  addAttendanceSheet(book, session, rows, { name: 'Summary', includeSection: true });
+  addSectionSheets(book, session, rows);
   session.snaps.forEach(snap => addSnapSheet(book, session, snap));
   addRunSheet(book, session, rows);
 
@@ -217,4 +289,47 @@ async function writeSessionWorkbook(session, { exportsDir, filePath }) {
   return { filePath: target, rows };
 }
 
-module.exports = { writeSessionWorkbook, buildFilePath };
+/**
+ * Writes one workbook per section, for sending each section on separately.
+ * Each file holds only that section's students.
+ */
+async function writeSectionWorkbooks(session, { exportsDir }) {
+  const rows = session.summary();
+  const bySection = new Map();
+
+  rows.forEach(row => {
+    const key = row.section || NO_SECTION_SHEET;
+    if (!bySection.has(key)) bySection.set(key, []);
+    bySection.get(key).push(row);
+  });
+
+  const order = [...session.sectionOrder(), NO_SECTION_SHEET];
+  const written = [];
+
+  for (const section of order) {
+    const sectionRows = bySection.get(section);
+    if (!sectionRows || sectionRows.length === 0) continue;
+
+    const book = new ExcelJS.Workbook();
+    book.creator = 'zoom-attendance-bot';
+    book.created = session.startedAt;
+    book.modified = new Date();
+    addAttendanceSheet(book, session, sectionRows, {
+      name: safeSheetName(section),
+      includeSection: false,
+    });
+    addRunSheet(book, session, sectionRows);
+
+    const filePath = buildFilePath({
+      exportsDir,
+      label: `${session.label}_${section}`,
+      startedAt: session.startedAt,
+    });
+    await book.xlsx.writeFile(filePath);
+    written.push({ section, filePath, count: sectionRows.length });
+  }
+
+  return written;
+}
+
+module.exports = { writeSessionWorkbook, writeSectionWorkbooks, buildFilePath };

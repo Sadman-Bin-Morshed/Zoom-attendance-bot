@@ -3,19 +3,69 @@
 const { parseParticipant, isSelf, nameKeyOf } = require('./display-name');
 const { matchStudent } = require('./class-list');
 const { IN_MEETING, WAITING_ROOM } = require('./groups');
+const { createSectionMatcher } = require('./sections');
 
 /**
  * Holds every snapshot taken during one run and works out, per student, how
  * many snapshots they appeared in.
  */
+/**
+ * Orders rows by section, then student ID. Sections come in the configured
+ * order, anything unexpected after them, and students with no section last, so
+ * each section's students sit together in the Summary sheet.
+ */
+function compareBySectionThenId(order) {
+  const rank = new Map(order.map((section, index) => [section, index]));
+  const positionOf = section => (section && rank.has(section) ? rank.get(section) : order.length + (section ? 0 : 1));
+
+  return (a, b) => {
+    const bySection = positionOf(a.section) - positionOf(b.section);
+    if (bySection !== 0) return bySection;
+    if (a.section !== b.section) return String(a.section).localeCompare(String(b.section));
+    if (a.id && b.id) return a.id.localeCompare(b.id, undefined, { numeric: true });
+    if (a.id) return -1;
+    if (b.id) return 1;
+    return String(a.name).localeCompare(String(b.name));
+  };
+}
+
 class Session {
-  constructor({ label = 'Class', roster = null, botName = '', threshold = 75 } = {}) {
+  constructor({
+    label = 'Class',
+    roster = null,
+    botName = '',
+    threshold = 75,
+    sections = '',
+    ignoreNames = '',
+  } = {}) {
     this.label = label;
     this.roster = roster;
     this.botName = botName;
     this.threshold = threshold;
+    this.sections = createSectionMatcher(sections);
+    this.ignoreNames = (Array.isArray(ignoreNames) ? ignoreNames : String(ignoreNames).split(','))
+      .map(name => String(name).trim().toLowerCase())
+      .filter(Boolean);
     this.startedAt = new Date();
     this.snaps = [];
+  }
+
+  /** Section names in configured order, then any others found, blanks last. */
+  sectionOrder() {
+    const seen = new Set(this.sections.known);
+    const extra = new Set();
+    const collect = section => {
+      if (section && !seen.has(section)) extra.add(section);
+    };
+    this.snaps.forEach(snap => snap.captured.forEach(record => collect(record.section)));
+    if (this.roster) this.roster.students.forEach(student => collect(student.section));
+    return [...this.sections.known, ...[...extra].sort()];
+  }
+
+  /** True for platform or host accounts the user has asked to leave out. */
+  isIgnored(raw) {
+    const text = String(raw || '').trim().toLowerCase();
+    return this.ignoreNames.some(name => text === name || text.includes(name));
   }
 
   get snapCount() {
@@ -35,6 +85,7 @@ class Session {
     const attendees = new Map();
     const waiting = new Map();
     let selfDropped = 0;
+    let ignored = 0;
 
     for (const entry of entries) {
       const raw = typeof entry === 'string' ? entry : entry.raw;
@@ -45,17 +96,25 @@ class Session {
         selfDropped += 1;
         continue;
       }
+      if (this.isIgnored(raw)) {
+        ignored += 1;
+        continue;
+      }
 
-      const parsed = parseParticipant(raw);
+      const parsed = parseParticipant(raw, { sections: this.sections });
       const student = matchStudent(this.roster, parsed);
 
       const record = {
         id: student ? student.id : parsed.id,
         idKey: student ? student.idKey : parsed.idKey,
-        // A display name of just "C253016 , 3B" leaves no name behind, so the
-        // roster supplies it.
-        name: parsed.name || (student ? student.name : ''),
-        section: parsed.section || (student ? student.section : ''),
+        // The class list is authoritative: it carries the student's full name
+        // and real section. A Zoom display name is a nickname at best, and
+        // often just an ID, so it is only the fallback.
+        name: (student && student.name) || parsed.name || '',
+        // Retake and recourse students are not on the list. Where their
+        // display name says which section they are sitting with, they join it;
+        // otherwise they are left unassigned rather than guessed at.
+        section: (student && student.section) || parsed.section || '',
         inRoster: Boolean(student),
         raws: [String(raw)],
       };
@@ -69,6 +128,7 @@ class Session {
         if (!existing.raws.includes(String(raw))) existing.raws.push(String(raw));
         if (!existing.name && record.name) existing.name = record.name;
         if (!existing.section && record.section) existing.section = record.section;
+        if (!existing.inRoster && record.inRoster) existing.inRoster = true;
       } else {
         bucket.set(key, record);
       }
@@ -82,6 +142,7 @@ class Session {
       capturedAt,
       expected,
       captured,
+      ignored,
       waiting: [...waiting.values()],
       selfDropped,
       duplicatesMerged,
@@ -189,14 +250,7 @@ class Session {
           status,
         };
       })
-      .sort((a, b) => {
-        if (a.status === 'Unlisted' && b.status !== 'Unlisted') return 1;
-        if (b.status === 'Unlisted' && a.status !== 'Unlisted') return -1;
-        if (a.id && b.id) return a.id.localeCompare(b.id, undefined, { numeric: true });
-        if (a.id) return -1;
-        if (b.id) return 1;
-        return String(a.name).localeCompare(String(b.name));
-      });
+      .sort(compareBySectionThenId(this.sectionOrder()));
   }
 }
 

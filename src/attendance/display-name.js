@@ -1,5 +1,7 @@
 'use strict';
 
+const { createSectionMatcher } = require('./sections');
+
 // Turns a free-form Zoom display name into { id, idKey, name, section }.
 //
 // Real display names seen in this project's own exports:
@@ -19,9 +21,10 @@
 // never start part-way through a word.
 const ID_PATTERN = /(?<![A-Za-z0-9])([A-Za-z])?[-_]?(\d{5,9})([A-Za-z])?(?![A-Za-z0-9])/;
 
-// A section is a standalone single digit followed by a single letter: 3B, 3-D.
-// Matched only after the student ID has been removed, so it cannot collide.
-const SECTION_PATTERN = /(?<![A-Za-z0-9])([1-9])-?([A-Za-z])(?![A-Za-z0-9])/;
+// Section detection lives in sections.js, because section naming varies by
+// institution and is worth configuring. It runs only after the student ID has
+// been removed, so an ID can never be mistaken for a section.
+const DEFAULT_SECTIONS = createSectionMatcher([]);
 
 const ROLE_PATTERN =
   /\(\s*(?:host|co-?host|me|guest|instructor|teacher)(?:\s*,\s*(?:host|co-?host|me|guest|instructor|teacher))*\s*\)/gi;
@@ -60,7 +63,12 @@ function nameKeyOf(name) {
     .replace(/[^a-z0-9]/g, '');
 }
 
-function parseParticipant(rawName) {
+function parseParticipant(rawName, options = {}) {
+  const sections =
+    options.sections && typeof options.sections.match === 'function'
+      ? options.sections
+      : DEFAULT_SECTIONS;
+
   const raw = typeof rawName === 'string' ? rawName : '';
   if (!raw.trim()) {
     return { id: '', idKey: '', name: '', section: '', raw };
@@ -79,10 +87,10 @@ function parseParticipant(rawName) {
   }
 
   let section = '';
-  const sectionMatch = rest.match(SECTION_PATTERN);
+  const sectionMatch = sections.match(rest);
   if (sectionMatch) {
-    section = `${sectionMatch[1]}${sectionMatch[2].toUpperCase()}`;
-    rest = cutOut(rest, sectionMatch);
+    section = sectionMatch.section;
+    rest = `${rest.slice(0, sectionMatch.start)} ${rest.slice(sectionMatch.end)}`;
   }
 
   return {

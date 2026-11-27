@@ -12,9 +12,9 @@ const { joinMeeting } = require('../meeting/join');
 const { scrapeParticipants } = require('../meeting/participants');
 const { videoWarmup, ensureMuted } = require('../meeting/devices');
 const { startMeetingMonitor } = require('../meeting/lifecycle');
-const { loadRoster } = require('../attendance/class-list');
+const { loadRoster, restrictToSections } = require('../attendance/class-list');
 const { Session } = require('../attendance/session');
-const { writeSessionWorkbook, buildFilePath } = require('../report/excel');
+const { writeSessionWorkbook, writeSectionWorkbooks, buildFilePath } = require('../report/excel');
 const { writeSummaryCsv } = require('../report/csv');
 const { localTimestamp } = require('../util/local-time');
 const log = require('../util/log');
@@ -47,7 +47,15 @@ async function run(options) {
     }
   }
 
-  const roster = loadRoster(rosterPath);
+  let roster = loadRoster(rosterPath);
+  if (roster && options.only) {
+    const full = roster.students.length;
+    roster = restrictToSections(roster, options.only);
+    log.ok(
+      `Expecting only section(s) ${roster.restrictedTo.join(', ')}: ` +
+        `${roster.students.length} of ${full} students.`
+    );
+  }
   if (roster) {
     log.ok(`Roster loaded: ${roster.students.length} students from ${roster.path}`);
     roster.problems.slice(0, 5).forEach(problem => log.warn(`Roster ${problem}`));
@@ -58,7 +66,26 @@ async function run(options) {
     log.warn(`No roster at ${rosterPath}. Absentees cannot be worked out; only attendees are listed.`);
   }
 
-  const session = new Session({ label: options.label, roster, botName, threshold });
+  const sections = options.sections === null ? settings.SECTIONS : options.sections;
+  const ignoreNames = options.ignore === null ? settings.IGNORE_NAMES : options.ignore;
+
+  const session = new Session({
+    label: options.label,
+    roster,
+    botName,
+    threshold,
+    sections,
+    ignoreNames,
+  });
+
+  if (session.sections.known.length > 0) {
+    log.ok(`Sections: ${session.sections.known.join(', ')}`);
+  } else {
+    log.info('No sections configured; they will be guessed from display names. See --sections.');
+  }
+  if (session.ignoreNames.length > 0) {
+    log.info(`Ignoring account(s): ${session.ignoreNames.join(', ')}`);
+  }
   const outputPath = buildFilePath({ exportsDir, label: session.label, startedAt: session.startedAt });
 
   const engine = await launchBrowserEngine({ headless: !options.headful, fakeVideoFile: fakeVideo });
@@ -73,6 +100,12 @@ async function run(options) {
     if (options.csv) {
       const csvPath = writeSummaryCsv(session, rows, { exportsDir });
       log.info(`CSV summary: ${csvPath}`);
+    }
+    if (options.splitFiles) {
+      const perSection = await writeSectionWorkbooks(session, { exportsDir });
+      perSection.forEach(entry =>
+        log.info(`${entry.section || 'No section'}: ${entry.count} student(s) -> ${entry.filePath}`)
+      );
     }
     return { filePath, rows };
   };

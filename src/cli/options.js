@@ -15,6 +15,10 @@ Options
   --passcode <code>      Meeting passcode (not needed if the link contains pwd=)
   --label <name>         Class label used in the output filename (default: Class)
   --roster <file.csv>    Class list to mark absentees against (default: data/students.csv)
+  --sections <list>      Known section codes, e.g. AM,BM,CM,DM
+  --only <list>          Only these sections are expected in this meeting
+  --ignore <list>        Names that are never students, e.g. a host account
+  --split-files          Also write one workbook per section
   --interval <minutes>   Take a snapshot automatically every N minutes
   --once                 Take one snapshot, save, then leave
   --out <dir>            Output directory (default: exports)
@@ -53,6 +57,10 @@ function parseArgs(argv) {
     passcode: '',
     label: 'Class',
     roster: null,
+    sections: null,
+    only: null,
+    ignore: null,
+    splitFiles: false,
     interval: 0,
     once: false,
     out: null,
@@ -67,7 +75,7 @@ function parseArgs(argv) {
   };
 
   const needsValue = new Set([
-    '--meeting', '--passcode', '--label', '--roster', '--interval',
+    '--meeting', '--passcode', '--label', '--roster', '--sections', '--only', '--ignore', '--interval',
     '--out', '--name', '--threshold', '--video-warmup', '--fake-video',
   ]);
 
@@ -84,6 +92,9 @@ function parseArgs(argv) {
         case '--passcode': options.passcode = value; break;
         case '--label': options.label = value; break;
         case '--roster': options.roster = value; break;
+        case '--sections': options.sections = value; break;
+        case '--only': options.only = value; break;
+        case '--ignore': options.ignore = value; break;
         case '--interval': options.interval = numeric(arg, value); break;
         case '--out': options.out = value; break;
         case '--name': options.name = value; break;
@@ -97,6 +108,7 @@ function parseArgs(argv) {
 
     switch (arg) {
       case '--once': options.once = true; break;
+      case '--split-files': options.splitFiles = true; break;
       case '--no-video-warmup': options.videoWarmup = 0; break;
       case '--headful': options.headful = true; break;
       case '--csv': options.csv = true; break;

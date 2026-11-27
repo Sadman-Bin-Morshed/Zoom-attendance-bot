@@ -133,4 +133,28 @@ function matchStudent(roster, participant) {
   return null;
 }
 
-module.exports = { loadRoster, matchStudent, parseCsv };
+/**
+ * Narrows a class list to certain sections.
+ *
+ * A class that only section CM and DM attend would otherwise report every AM
+ * and BM student as absent, which buries the real absentees.
+ */
+function restrictToSections(roster, sectionNames) {
+  const wanted = (Array.isArray(sectionNames) ? sectionNames : String(sectionNames || '').split(','))
+    .map(name => String(name).trim().toUpperCase())
+    .filter(Boolean);
+
+  if (!roster || wanted.length === 0) return roster;
+
+  const students = roster.students.filter(student => wanted.includes(student.section));
+  const byIdKey = new Map();
+  const byNameKey = new Map();
+  students.forEach(student => {
+    byIdKey.set(student.idKey, student);
+    if (student.name) byNameKey.set(nameKeyOf(student.name), student);
+  });
+
+  return { ...roster, students, byIdKey, byNameKey, restrictedTo: wanted };
+}
+
+module.exports = { loadRoster, matchStudent, parseCsv, restrictToSections };

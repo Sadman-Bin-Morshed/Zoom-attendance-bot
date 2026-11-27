@@ -40,6 +40,15 @@ module.exports = {
   // Seconds the camera stays on after joining before it is switched off again.
   VIDEO_WARMUP_SECONDS: asInt(process.env.VIDEO_WARMUP_SECONDS, 4),
 
+  // Section names used at your institution, e.g. 3AM,3BM,3CM,3DM. Leaving this
+  // blank still detects a digit followed by one or two letters, but naming them
+  // lets a bare "CM" be resolved to "3CM" and flags typos such as "2DM".
+  SECTIONS: process.env.SECTIONS || '',
+
+  // Participants that are never students: platform or host accounts such as
+  // "BdREN vSession host". Comma separated, matched on the whole name.
+  IGNORE_NAMES: process.env.IGNORE_NAMES || '',
+
   // Percentage of snapshots a student must appear in to count as present.
   PRESENCE_THRESHOLD: asInt(process.env.PRESENCE_THRESHOLD, 75),
 

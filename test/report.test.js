@@ -38,7 +38,8 @@ module.exports = async ({ test }) => {
 
     assert.deepStrictEqual(
       book.worksheets.map(sheet => sheet.name),
-      ['Summary', 'Snap 1', 'Snap 2', 'Run Info']
+      ['Summary', 'AM', 'BM', 'DM', 'Snap 1', 'Snap 2', 'Run Info'],
+      'a sheet per section the class list uses, then the snapshots'
     );
 
     const summary = book.getWorksheet('Summary');

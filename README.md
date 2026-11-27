@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-73%20passing-2EAD33">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-95%20passing-2EAD33">
   <img alt="Runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-3-blue">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-windows%20%7C%20macos%20%7C%20linux-lightgrey">
   <img alt="Reproducible builds" src="https://img.shields.io/badge/install-npm%20ci%20pinned-764abc">
@@ -34,15 +34,55 @@ them resolve to a student ID, a section and a name:
 
 | Zoom display name | ID | Section | Name |
 | --- | --- | --- | --- |
-| `C-253033(3B)` | C253033 | 3B | from your class list |
-| `Ishraq_3D_C211064R` | C211064R | 3D | Ishraq |
-| `Jahid_253152_3D` | 253152 | 3D | Jahid |
-| `(3A - C253002) Sumaiya Momo` | C253002 | 3A | Sumaiya Momo |
-| `C253016 , 3B` | C253016 | 3B | from your class list |
+| `Imam_3DM_C211064R` | C211064R | DM | from your class list |
+| `C253061(3CM)` | C253061 | CM | from your class list |
+| `Hasibul islam (C231024) 3cm` | C231024 | CM | from your class list |
+| `Trishan Das C253093 CM` | C253093 | CM | from your class list |
+| `3DM - C253145` | C253145 | DM | from your class list |
 
 Take several snapshots during a class and the summary sheet shows how much of
 the class each student was actually present for, not just whether their name
 appeared once.
+
+## Sections
+
+A section is its letter code: `AM`, `BM`, `CM`, `DM`. Any digit in front is the
+**semester**, so `1DM`, `2DM` and `3DM` are all section `DM`. Configuring the
+codes rather than `3DM` means your class list keeps working as students move up
+a semester.
+
+```
+SECTIONS=AM,BM,CM,DM
+```
+
+Where a section comes from, in order:
+
+1. **Your class list**, which is authoritative. It also supplies the student's
+   full name, so a display name of just `C253016` still produces a named row.
+2. **The display name**, for anyone not on the list.
+3. Neither, and the student is left unassigned on their own sheet rather than
+   being guessed at.
+
+Most students do not put their section in their Zoom name at all, so the class
+list is what makes this work.
+
+### Retake and recourse students
+
+Students sitting a course again are often not on the section lists, and their
+IDs come from an older batch, sometimes with a trailing `R` such as `C211064R`.
+They are marked `Retake or recourse` in the `Enrolment` column, and:
+
+- if their display name gives a section, they are filed under it;
+- if it does not, they go to the `No Section` sheet.
+
+### Classes only some sections attend
+
+A joint class for `CM` and `DM` would otherwise report every `AM` and `BM`
+student as absent, burying the real absentees. Name the sections expected:
+
+```bash
+npm start -- --meeting <link> --only CM,DM
+```
 
 ## Before you use it
 
@@ -130,6 +170,10 @@ running.
 | `--passcode <code>` | from the link | Needed only if the link has no `pwd=` |
 | `--label <name>` | `Class` | Goes into the output filename |
 | `--roster <file.csv>` | `data/students.csv` | Class list to mark absentees against |
+| `--sections <list>` | `SECTIONS` | Section codes, e.g. `AM,BM,CM,DM` |
+| `--only <list>` | all | Only these sections are expected in this meeting |
+| `--ignore <list>` | `IGNORE_NAMES` | Names that are never students |
+| `--split-files` | off | Also write one workbook per section |
 | `--interval <minutes>` | off | Snapshot automatically every N minutes |
 | `--once` | off | One snapshot, then leave |
 | `--out <dir>` | `exports` | Output directory |
@@ -152,10 +196,14 @@ to change to reuse the project:
 
 ```csv
 id,name,section
-C231045,Sadman Rahman,3B
-C221015,Tamim Hossain,3D
-253152,Jahid Hasan,3D
+C253002,Sultan Mahmud,AM
+C253016,Md. Shadman Chowdhury Joy,BM
+C253093,Trishan Das,CM
+C241066,Atike Mahabub,DM
 ```
+
+Use the section code without the semester digit, so the file survives into next
+semester.
 
 - Column names are flexible: `id`, `student id`, `roll` and `registration` are
   all recognised, as are `name` and `section`.
@@ -182,6 +230,13 @@ status.
 | `Partial` | Appeared in some, but under the threshold |
 | `Absent` | On your class list, never captured |
 | `Unlisted` | Captured, but not on your class list |
+
+The `Enrolment` column separately shows `Listed` or `Retake or recourse`.
+
+**AM, BM, CM, DM** are the same students split one sheet per section, ready to
+read, print or send on their own. Students with no section land on
+**No Section**. `--split-files` writes each of these as its own workbook
+instead.
 
 **Snap 1, Snap 2, ...** are the individual snapshots, including anyone sitting
 in the waiting room, flagged as such so they are not counted as attending.
@@ -260,7 +315,8 @@ src/
 
   attendance/            Turning display names into attendance
     display-name.js      One display name into ID, section and name
-    class-list.js        students.csv loading and matching
+    sections.js          Section codes, and the semester digit in front
+    class-list.js        students.csv loading, matching and narrowing
     session.js           Snapshot merging and presence percentages
     groups.js            "In the meeting" and "Waiting Room"
 
@@ -282,7 +338,7 @@ test/
   run.js                 Discovers and runs every *.test.js
   harness.js             The assertion helper and stdout capture
   fixtures.js            Real display names, and a sample class list
-  *.test.js              One suite per module, 73 assertions
+  *.test.js              One suite per module, 95 assertions
 ```
 
 ## Troubleshooting
@@ -311,9 +367,16 @@ host has to admit the bot. The default wait is three minutes, changed with
 Zoom changes its markup from time to time; `src/meeting/selectors.js` is where
 to add new ones.
 
-**Students show up as `Unlisted`.** Their display name has no ID that matches
-your class list. Either add them to `data/students.csv` or ask them to put
-their ID in their Zoom name.
+**Students show up as `Unlisted` or `Retake or recourse`.** Their ID is not on
+your class list. That is expected for retake and recourse students; for anyone
+else, add them to `data/students.csv`.
+
+**A whole section shows as absent.** Only some sections attended, so add
+`--only` with the sections that were expected.
+
+**Sections are blank.** Check `SECTIONS` in `.env` holds the letter codes
+(`AM,BM,CM,DM`), not `3AM,3BM,3CM,3DM`. The digit is the semester, and sections
+mostly come from your class list rather than from Zoom names anyway.
 
 **Chrome will not sign in during `npm run auth`.** Set `CHROME_PATH` in `.env`
 to the full path of `chrome.exe`.

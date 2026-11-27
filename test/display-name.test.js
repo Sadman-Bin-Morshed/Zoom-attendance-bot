@@ -2,12 +2,15 @@
 
 const assert = require('assert');
 const { parseParticipant, isSelf, idKeyOf } = require('../src/attendance/display-name');
-const { REAL_DISPLAY_NAMES } = require('./fixtures');
+const { createSectionMatcher } = require('../src/attendance/sections');
+const { REAL_DISPLAY_NAMES, SECTIONS } = require('./fixtures');
 
 module.exports = async ({ test }) => {
+  const sections = createSectionMatcher(SECTIONS);
+
   for (const [raw, expected] of Object.entries(REAL_DISPLAY_NAMES)) {
     await test(`parses ${JSON.stringify(raw)}`, () => {
-      const parsed = parseParticipant(raw);
+      const parsed = parseParticipant(raw, { sections });
       assert.strictEqual(parsed.id, expected.id, `id was ${parsed.id}`);
       if (expected.section !== undefined) {
         assert.strictEqual(parsed.section, expected.section, `section was ${parsed.section}`);
@@ -19,7 +22,7 @@ module.exports = async ({ test }) => {
   }
 
   await test('keeps the letter prefix that the old regex dropped', () => {
-    assert.strictEqual(parseParticipant('C-253033(3B)').id, 'C253033');
+    assert.strictEqual(parseParticipant('C-253033(3CM)', { sections }).id, 'C253033');
   });
 
   await test('keeps the trailing letter that the old regex dropped', () => {
@@ -28,15 +31,30 @@ module.exports = async ({ test }) => {
 
   await test('never leaves the section inside the name', () => {
     for (const raw of Object.keys(REAL_DISPLAY_NAMES)) {
-      const { name } = parseParticipant(raw);
-      assert.ok(!/\b[1-9][A-Z]\b/.test(name), `section leaked into name: ${name}`);
+      const { name } = parseParticipant(raw, { sections });
+      assert.ok(
+        !/\b[1-9]?[ABCD]M\b/i.test(name),
+        `section leaked into the name: ${JSON.stringify(name)} from ${JSON.stringify(raw)}`
+      );
     }
+  });
+
+  await test('every section resolves to one of the configured four', () => {
+    const found = new Set(
+      Object.keys(REAL_DISPLAY_NAMES)
+        .map(raw => parseParticipant(raw, { sections }).section)
+        .filter(Boolean)
+    );
+    for (const section of found) {
+      assert.ok(SECTIONS.split(',').includes(section), `unexpected section ${section}`);
+    }
+    assert.ok(found.size >= 4, `only found ${[...found].join(', ')}`);
   });
 
   await test('spacing variants of one ID share a key', () => {
     assert.strictEqual(
-      parseParticipant('C253016 , 3B').idKey,
-      parseParticipant('C253016, 3B').idKey
+      parseParticipant('C253016 , 3BM').idKey,
+      parseParticipant('C253016, 3BM').idKey
     );
   });
 
